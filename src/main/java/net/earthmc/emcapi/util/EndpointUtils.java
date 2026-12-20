@@ -19,7 +19,6 @@ import io.papermc.paper.datacomponent.item.ItemEnchantments;
 import kotlin.Pair;
 import net.earthmc.emcapi.manager.KeyManager;
 import net.earthmc.lynchpin.api.towny.pacts.Pact;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.enchantments.Enchantment;
@@ -192,14 +191,22 @@ public class EndpointUtils {
         final ItemStack item = shop.getItem();
         jsonObject.addProperty("item", item.getType().name());
 
-        final Component customName = item.hasData(DataComponentTypes.CUSTOM_NAME) ? item.getData(DataComponentTypes.CUSTOM_NAME): null;
-        jsonObject.addProperty("custom_name", customName == null ? null : PlainTextComponentSerializer.plainText().serialize(customName));
-
         item.unsetData(DataComponentTypes.CUSTOM_NAME); // the item is a clone so this is fine
         jsonObject.addProperty("item_name", PlainTextComponentSerializer.plainText().serialize(item.effectiveName()));
 
-        jsonObject.add("enchantments", getEnchantmentsObject(item.hasData(DataComponentTypes.ENCHANTMENTS) ? item.getData(DataComponentTypes.ENCHANTMENTS) : null));
-        jsonObject.add("stored_enchantments", getEnchantmentsObject(item.hasData(DataComponentTypes.STORED_ENCHANTMENTS) ? item.getData(DataComponentTypes.STORED_ENCHANTMENTS) : null));
+        if (item.isDataOverridden(DataComponentTypes.ENCHANTMENTS)) {
+            JsonObject enchantments = getEnchantmentsObject(item.getData(DataComponentTypes.ENCHANTMENTS));
+            if (!enchantments.isEmpty()) {
+                jsonObject.add("enchantments", enchantments);
+            }
+        }
+
+        if (item.isDataOverridden(DataComponentTypes.STORED_ENCHANTMENTS)) {
+            JsonObject storedEnchantments = getEnchantmentsObject(item.getData(DataComponentTypes.STORED_ENCHANTMENTS));
+            if (!storedEnchantments.isEmpty()) {
+                jsonObject.add("stored_enchantments", storedEnchantments);
+            }
+        }
 
         jsonObject.addProperty("price", shop.getPrice());
         jsonObject.addProperty("amount", item.getAmount());

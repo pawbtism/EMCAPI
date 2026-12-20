@@ -38,9 +38,8 @@ import java.util.concurrent.ExecutionException;
     path = "/v4/shop",
     methods = HttpMethod.POST,
     summary = "Query shop data",
-    description = "Query one player's shops by passing a single UUID, or up to the configured max_lookup_size (100 by default) UUIDs in an array to query multiple players in one request",
     requestBody = @OpenApiRequestBody(
-        description = "Specify a player UUID, or an array of player UUIDs, to query",
+        description = "Specify a player UUID to query",
         required = true,
         content = {
             @OpenApiContent(
@@ -64,13 +63,10 @@ import java.util.concurrent.ExecutionException;
                     mimeType = ContentType.JSON,
                     example = """
                         [{
-                          "0": {
+                          "1": {
                             "id": 120,
                             "item": "COPPER_BLOCK",
                             "item_name": "Copper Block",
-                            "custom_name": null,
-                            "enchantments": {},
-                            "stored_enchantments": {},
                             "price": 2,
                             "amount": 4,
                             "type": "selling",
@@ -105,7 +101,7 @@ import java.util.concurrent.ExecutionException;
         ),
         @OpenApiResponse(
             status = "429",
-            description = "If the queried player's shops are not cached and were already loaded within the last hour. cached reads are not rate limited"
+            description = "This endpoint has a cooldown of 5 minutes for loading uncached shop data per API key. Cached reads are not rate limited"
         ),
         @OpenApiResponse(
             status = "500",
@@ -115,7 +111,7 @@ import java.util.concurrent.ExecutionException;
 )
 public class ShopEndpoint extends PostEndpoint<ShopEndpoint.ShopData> {
     private final QuickShopIntegration integration;
-    private static final int LOAD_COOLDOWN_SECONDS = 3600;
+    private static final int LOAD_COOLDOWN_SECONDS = 300;
     private final LoadingCache<UUID, ShopData> shopCache = CacheBuilder.newBuilder()
         .expireAfterWrite(Duration.ofHours(1))
         .build(new CacheLoader<>() {
@@ -158,12 +154,12 @@ public class ShopEndpoint extends PostEndpoint<ShopEndpoint.ShopData> {
         if (data != null) {
             return data;
         }
-        CooldownUtil.checkAndAddCooldownOrThrow("shop_load", player.toString(), LOAD_COOLDOWN_SECONDS);
+        CooldownUtil.checkAndAddCooldownOrThrow("shop_load", keyOwner.toString(), LOAD_COOLDOWN_SECONDS);
         try {
             return shopCache.get(player);
         } catch (ExecutionException e) {
             plugin.getSLF4JLogger().warn("ExecutionException while fetching shop cache for {}", player, e);
-            CooldownUtil.remove("shop_load", player.toString());
+            CooldownUtil.remove("shop_load", keyOwner.toString());
             throw new InternalServerErrorResponse("Unexpected exception while loading " + player + "'s shops");
         }
     }
