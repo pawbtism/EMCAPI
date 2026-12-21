@@ -113,7 +113,7 @@ public class ShopEndpoint extends PostEndpoint<ShopEndpoint.ShopData> {
     private final QuickShopIntegration integration;
     private static final int LOAD_COOLDOWN_SECONDS = 300;
     private final LoadingCache<UUID, ShopData> shopCache = CacheBuilder.newBuilder()
-        .expireAfterWrite(Duration.ofHours(1))
+        .expireAfterWrite(Duration.ofMinutes(15))
         .build(new CacheLoader<>() {
             @Override
             public @NotNull ShopData load(@NotNull UUID uuid) {

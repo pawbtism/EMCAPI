@@ -100,20 +100,7 @@ public class ShopSSEListener extends AbstractSSEListener {
             return;
         }
 
-        JsonObject change = new JsonObject();
-        change.addProperty("old", event.old());
-        change.addProperty("new", event.updated());
-        JsonObject changes = new JsonObject();
-        changes.add("price", change);
-        sendShopUpdated(event.shop(), changes);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onShopSignUpdate(ShopSignUpdateEvent event) {
-        checkRestock(event.getShop());
-    }
-
-    private void sendShopUpdated(Shop shop, JsonObject changes) {
+        Shop shop = event.shop();
         if (shop == null) {
             return;
         }
@@ -122,13 +109,21 @@ public class ShopSSEListener extends AbstractSSEListener {
             return;
         }
 
+        JsonObject change = new JsonObject();
+        change.addProperty("old", event.old());
+        change.addProperty("new", event.updated());
+        JsonObject changes = new JsonObject();
+        changes.add("price", change);
+
         JsonObject message = new JsonObject();
         message.add("shop", EndpointUtils.getShopObject(shop));
         message.add("changes", changes);
         sse.sendEvent("ShopUpdated", message, owner);
     }
 
-    private void checkRestock(Shop shop) {
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onShopSignUpdate(ShopSignUpdateEvent event) {
+        Shop shop = event.getShop();
         if (shop == null) {
             return;
         }
