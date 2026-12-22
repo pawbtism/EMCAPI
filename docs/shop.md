@@ -4,11 +4,14 @@ Accessed at https://api.earthmc.net/v4/shop
 The shop endpoint provides information about player-owned QuickShops.
 It is important to note that the information here is not public, and players can only access their own shops' information, using their API key.
 
-The rate limit for this endpoint is one request per hour per API key (and thus per player).
+Cached shop data is returned without a rate limit. Loading uncached shop data has a cooldown of 5 minutes per API key bearer, and cached shop data expires after 15 minutes.
 
 Each shop object has the following properties:
 - `id` - The unique identifier of the shop
 - `item` - The Material/name of the item being traded
+- `item_name` - The display name of the item
+- `enchantments` - Map of enchantment IDs to their levels
+- `stored_enchantments` - Same as above, but for enchanted books
 - `price` - The price of one transaction
 - `amount` - The amount of items in one transaction
 - `type` - Whether it is selling or buying items
@@ -35,6 +38,7 @@ Example **POST** response
     "1": {
       "id": 120,
       "item": "COPPER_BLOCK",
+      "item_name": "Copper Block",
       "price": 2,
       "amount": 4,
       "type": "selling",
