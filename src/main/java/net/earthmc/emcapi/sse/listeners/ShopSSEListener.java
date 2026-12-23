@@ -1,8 +1,8 @@
 package net.earthmc.emcapi.sse.listeners;
 
+import com.ghostchu.quickshop.api.QuickShopAPI;
 import com.ghostchu.quickshop.api.event.Phase;
 import com.ghostchu.quickshop.api.event.economy.ShopSuccessPurchaseEvent;
-import com.ghostchu.quickshop.api.event.general.ShopSignUpdateEvent;
 import com.ghostchu.quickshop.api.event.management.ShopCreateEvent;
 import com.ghostchu.quickshop.api.event.management.ShopDeleteEvent;
 import com.ghostchu.quickshop.api.event.settings.type.ShopPriceEvent;
@@ -13,15 +13,21 @@ import com.palmergames.bukkit.towny.TownyAPI;
 import com.palmergames.bukkit.towny.object.Resident;
 import net.earthmc.emcapi.sse.SSEManager;
 import net.earthmc.emcapi.util.EndpointUtils;
+import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.inventory.Inventory;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ShopSSEListener extends AbstractSSEListener {
-    private final Map<Long, Integer> lastKnownStock = new ConcurrentHashMap<>(); 
+    private final Map<UUID, OpenShopStock> openShopStocks = new ConcurrentHashMap<>();
+
+    private record OpenShopStock(long shopId, int stock) {}
 
     public ShopSSEListener(SSEManager sseManager) {
         super(sseManager);
@@ -50,7 +56,6 @@ public class ShopSSEListener extends AbstractSSEListener {
 
         checkOwnerBalance(owner);
         checkShopOut(shop);
-        recordStock(shop);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -72,7 +77,6 @@ public class ShopSSEListener extends AbstractSSEListener {
         JsonObject message = new JsonObject();
         message.add("shop", EndpointUtils.getShopObject(shop));
         sse.sendEvent("ShopCreated", message, owner);
-        recordStock(shop);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -90,7 +94,6 @@ public class ShopSSEListener extends AbstractSSEListener {
         JsonObject message = new JsonObject();
         message.add("shop", EndpointUtils.getShopObject(shop));
         sse.sendEvent("ShopDeleted", message, owner);
-        lastKnownStock.remove(shop.getShopId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -122,32 +125,52 @@ public class ShopSSEListener extends AbstractSSEListener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onShopSignUpdate(ShopSignUpdateEvent event) {
-        Shop shop = event.getShop();
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        Shop shop = getShop(event.getInventory());
         if (shop == null) {
             return;
         }
+
+        openShopStocks.put(event.getPlayer().getUniqueId(), new OpenShopStock(shop.getShopId(), getStock(shop)));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventoryClose(InventoryCloseEvent event) {
+        Shop shop = getShop(event.getInventory());
+        if (shop == null) {
+            return;
+        }
+
+        UUID playerId = event.getPlayer().getUniqueId();
+        OpenShopStock previous = openShopStocks.get(playerId);
+        if (previous == null || previous.shopId() != shop.getShopId()) {
+            return;
+        }
+        openShopStocks.remove(playerId, previous);
+
+        int stock = getStock(shop);
+        if (stock <= previous.stock()) {
+            return;
+        }
+
         UUID owner = shop.getOwner().getUniqueId();
         if (owner == null) {
             return;
         }
 
-        int stock = getStock(shop);
-        Integer previous = lastKnownStock.put(shop.getShopId(), stock);
-        // first time seeing a shop just sets the baseline so no need to send an event
-        if (previous == null || stock <= previous) {
-            return;
-        }
-
         JsonObject message = new JsonObject();
         message.add("shop", EndpointUtils.getShopObject(shop));
-        message.addProperty("previous_stock", previous);
+        message.addProperty("previous_stock", previous.stock());
         message.addProperty("stock", stock);
         sse.sendEvent("ShopRestocked", message, owner);
     }
 
-    private void recordStock(Shop shop) {
-        lastKnownStock.put(shop.getShopId(), getStock(shop));
+    private Shop getShop(Inventory inventory) {
+        Location location = inventory.getLocation();
+        if (location == null) {
+            return null;
+        }
+        return QuickShopAPI.getInstance().getShopManager().getShopIncludeAttached(location);
     }
 
     private int getStock(Shop shop) {

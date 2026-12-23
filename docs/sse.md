@@ -30,5 +30,5 @@ Shop objects include a `town` field with the town's name and UUID.
 Some events are only sent to the relevant player. These are:
 - TownJoinedNation, TownLeftNation, NationTransactionEvent - Sent to the leader of the nation and Chancellor(s); transaction event is also sent to Treasurer(s)
 - ResidentJoinedTown, ResidentLeftTown, TownTransactionEvent - Sent to the mayor of the town and Councillors(s); transaction event is also sent to Treasurer(s)
-- ShopSoldItem, ShopBoughtItem, ShopOutOfStock, ShopOutOfSpace, ShopOutOfGold, ShopCreated, ShopDeleted, ShopUpdated, ShopRestocked - Sent to the shop owner
+- ShopSoldItem, ShopBoughtItem, ShopOutOfStock, ShopOutOfSpace, ShopOutOfGold, ShopCreated, ShopDeleted, ShopUpdated, ShopRestocked - Sent to the shop owner, and to players authorised by the owner using `/api auth` -> Shop SSE
 
